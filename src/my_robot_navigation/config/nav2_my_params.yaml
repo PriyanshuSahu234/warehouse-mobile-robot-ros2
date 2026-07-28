@@ -1,0 +1,753 @@
+amcl: # Adaptive Monte-Carlo Localizer
+        # Profile: Small differential-drive robot | Indoor | Slow (<0.5 m/s)
+        # LiDAR: Simulated GPU LiDAR — 720 samples, 360°, 0.12–8.0 m range, 20 Hz
+
+  ros__parameters:
+
+    use_sim_time: True
+
+    # ─── Motion model noise (differential drive) ───────────────────────────────
+    # Low values because the robot is slow and lightweight → less odometry drift.
+    # alpha1/alpha2: rotation-related noise — kept low (smooth turns at low speed).
+    # alpha3/alpha4: translation-related noise — similarly low.
+    # alpha5 is unused for differential drive (omni only).
+    alpha1: 0.1   # Rotation noise from rotation  (was 0.2 — reduced for slow robot)
+    alpha2: 0.1   # Rotation noise from translation (was 0.2)
+    alpha3: 0.1   # Translation noise from translation (was 0.2)
+    alpha4: 0.1   # Translation noise from rotation  (was 0.2)
+    alpha5: 0.1   # Unused for differential drive
+
+    # ─── Frame IDs ──────────────────────────────────────────────────────────────
+    base_frame_id: "base_footprint"
+    global_frame_id: "map"
+    odom_frame_id: "odom"
+
+    # ─── Beam skipping ──────────────────────────────────────────────────────────
+    # Indoor simulation is clean — disable beam skipping (no real sensor noise).
+    do_beamskip: false
+    beam_skip_distance: 0.5
+    beam_skip_error_threshold: 0.9
+    beam_skip_threshold: 0.3
+
+    # ─── Laser model ────────────────────────────────────────────────────────────
+    # Using likelihood_field (best for indoor structured environments).
+    laser_model_type: "likelihood_field"
+
+    # From the Gazebo plugin: min=0.12 m, max=8.0 m
+    laser_min_range: 0.12   # was -1.0 → now matches your plugin's <min>
+    laser_max_range: 8.0    # was 100.0 → now matches your plugin's <max>
+
+    # Plugin has 720 samples at 360°. Use 360 beams (every 2nd beam) — good
+    # accuracy without heavy CPU cost. Increase to 720 if CPU allows.
+    max_beams: 360           # was 60 → 360 for 720-sample LiDAR (every other beam)
+
+    # Indoor structured environments benefit from a tighter likelihood field.
+    laser_likelihood_max_dist: 2.0  # fine for indoor rooms/corridors
+
+    # Laser model weights (must sum to ~1.0):
+    # z_hit: probability of a correct measurement hitting an obstacle
+    # z_rand: probability of a random/spurious measurement
+    # z_max: probability of a max-range return (no obstacle)
+    # z_short: probability of unexpected close reading (reflections, glass)
+    # Simulation is clean → high z_hit, low z_rand/z_short.
+    z_hit:   0.95   # was 0.5 → higher for clean simulated sensor
+    z_rand:  0.04   # was 0.5 → very low in simulation
+    z_max:   0.01   # was 0.05
+    z_short: 0.01   # was 0.05 → rare in simulation
+    sigma_hit: 0.2  # std-dev for hit model (fine for 0.01 m LiDAR resolution)
+    lambda_short: 0.1
+
+    # ─── Particle filter ────────────────────────────────────────────────────────
+    # Small robot, structured indoor space → fewer particles needed.
+    # 500 min / 2000 max is a safe range; reduce max_particles if CPU is tight.
+    min_particles: 500
+    max_particles: 3000
+    pf_err: 0.05
+    pf_z: 0.99
+    resample_interval: 1
+
+    # ─── Update thresholds ──────────────────────────────────────────────────────
+    # Small values since the robot moves slowly — ensures AMCL updates frequently
+    # enough to track even small movements.
+    update_min_d: 0.1    # was 0.25 → update after 10 cm of travel (slow robot)
+    update_min_a: 0.1    # was 0.2 → update after ~6° of rotation
+
+    # ─── Recovery ───────────────────────────────────────────────────────────────
+    # Disabled by default. Enable if robot frequently gets "kidnapped" (teleported).
+    recovery_alpha_fast: 0.0
+    recovery_alpha_slow: 0.0
+
+    # ─── Initial pose ───────────────────────────────────────────────────────────
+    set_initial_pose: true
+    always_reset_initial_pose: false
+    initial_pose:
+      x: 0.0
+      y: 0.0
+      z: 0.1
+      R: 0.0
+      P: 0.0
+      Y: 0.0
+
+    # ─── Topics ─────────────────────────────────────────────────────────────────
+    scan_topic: scan        # matches <topic>scan</topic> in your Gazebo plugin
+    map_topic: map
+
+    # ─── TF & timing ────────────────────────────────────────────────────────────
+    robot_model_type: "nav2_amcl::DifferentialMotionModel"
+    tf_broadcast: true
+    transform_tolerance: 0.5   # was 1.0 → tighter tolerance for 20 Hz LiDAR
+    save_pose_rate: 0.5
+
+   
+    first_map_only: false
+    random_seed: -1
+    introspection_mode: "disabled"
+    bond_heartbeat_period: 0.25
+    allow_parameter_qos_overrides: true
+
+
+
+# core server parameters
+behavior_server:
+  ros__parameters:
+
+    use_sim_time: true
+
+    # ─── Costmap & footprint topics ─────────────────────────────────────────────
+    # Standard Nav2 topic names — match your costmap_server config.
+    local_costmap_topic:    local_costmap/costmap_raw
+    global_costmap_topic:   global_costmap/costmap_raw
+    local_footprint_topic:  local_costmap/published_footprint
+    global_footprint_topic: global_costmap/published_footprint
+
+    # ─── Frames ─────────────────────────────────────────────────────────────────
+    local_frame:      odom
+    global_frame:     map
+    robot_base_frame: base_link   # keep as base_link (standard Nav2 convention)
+
+    # ─── Cycle frequency ────────────────────────────────────────────────────────
+    # 10 Hz is correct. Your LiDAR runs at 20 Hz and odom at 50 Hz,
+    # so 10 Hz behavior loop has plenty of fresh data each cycle.
+    cycle_frequency: 10.0
+
+    # ─── Transform tolerance ────────────────────────────────────────────────────
+    # 0.2 s is safer than 0.1 s for a simulated robot.
+    # With use_sim_time=True, sim can lag under load — 0.1 s causes
+    # "transform not available" errors. 0.2 s gives headroom without
+    # sacrificing responsiveness.
+    transform_tolerance: 0.2   # was 0.1 → increased for sim stability
+
+    # ─── Behavior plugins ───────────────────────────────────────────────────────
+    behavior_plugins: ["spin", "backup", "drive_on_heading", "assisted_teleop", "wait"]
+    spin:
+      plugin: "nav2_behaviors/Spin"
+    backup:
+      plugin: "nav2_behaviors/BackUp"
+    drive_on_heading:
+      plugin: "nav2_behaviors/DriveOnHeading"
+    wait:
+      plugin: "nav2_behaviors/Wait"
+    assisted_teleop:
+      plugin: "nav2_behaviors/AssistedTeleop"
+
+    # ─── Spin / rotation parameters ─────────────────────────────────────────────
+    # Derived from your hardware:
+    #   wheel_radius:     0.1 m
+    #   wheel_separation: 0.45 m
+    #   Gazebo default max wheel velocity: 1.0 m/s
+    #   → max robot linear speed ≈ 1.0 m/s
+    #   → max rotational speed  = max_wheel_vel / (wheel_separation/2)
+    #                           = 1.0 / 0.225 ≈ 4.44 rad/s
+    #   → we cap at 1.5 rad/s for safe indoor recovery spins (≈ 86°/s)
+
+    simulate_ahead_time: 2.0   # 2 s lookahead — appropriate for slow indoor robot
+
+    max_rotational_vel: 1.5    # was 1.0 → safe physical max for your wheel geometry
+                               # (well below the ~4.44 rad/s hardware limit)
+    min_rotational_vel: 0.3    # was 0.4 → lower min allows smooth deceleration
+                               # to a stop without jerking at the end of a spin
+
+    rotational_acc_lim: 2.0    # was 3.2 → gentler acceleration for a lightweight
+                               # robot (high accel causes wheel slip and odometry error)
+
+    # ─── Cmd vel format ─────────────────────────────────────────────────────────
+    # Must be true for ROS 2 Humble+ / Nav2 Iron+ which uses TwistStamped.
+    # Your Gazebo diff_drive plugin accepts both — keep true.
+    enable_stamped_cmd_vel: true
+
+    # ─── Introspection ──────────────────────────────────────────────────────────
+    introspection_mode: "disabled"
+    
+
+planner_server:
+  ros__parameters:
+    use_sim_time: True
+
+    # ─── Planner frequency ────────────────────────────────────────────────────
+    # 1.0 Hz is enough for static/semi-static indoor environments.
+    # NavFn replans when the path is invalidated — not on every tick.
+    # 2.0 Hz was unnecessary CPU cost for a slow robot in open spaces.
+    expected_planner_frequency: 1.0   # was 2.0 — halved for static environment
+
+    # ─── Timeouts ─────────────────────────────────────────────────────────────
+    # costmap_update_timeout: how long to wait for a fresh costmap before
+    # giving up. 1.0 s is fine — your global costmap updates at 1 Hz.
+    costmap_update_timeout: 1.0
+
+    # max_planning_time: NavFn on a 0.05 m resolution map of a typical room
+    # (e.g. 20x20 m = 400x400 cells = 160,000 cells) solves in <0.1 s.
+    # 5.0 s timeout is safe but generous — reduce to 2.0 s to fail faster
+    # if the goal is unreachable (e.g. inside a wall).
+    max_planning_time: 2.0   # was 5.0 — fail faster on bad goals
+
+    # ─── Misc ─────────────────────────────────────────────────────────────────
+    bond_heartbeat_period: 0.25
+    introspection_mode: "disabled"
+    allow_parameter_qos_overrides: true
+
+    # ─── Planner plugins ──────────────────────────────────────────────────────
+    planner_plugins: ["GridBased"]
+
+    GridBased:
+      plugin: "nav2_navfn_planner/NavfnPlanner"
+
+      # use_astar: true → A* instead of Dijkstra.
+      # A* uses a heuristic to guide search toward the goal — significantly
+      # faster in open spaces (fewer cells expanded). Dijkstra expands
+      # uniformly in all directions. A* is the right choice here.
+      use_astar: true   # correct — keep
+
+      # tolerance: how close to the goal the planner must get before
+      # declaring success. 0.5 m is generous — fine for open rooms but
+      # tightened slightly to match xy_goal_tolerance in controller (0.25 m).
+      # Setting it equal prevents the planner succeeding but controller failing.
+      tolerance: 0.25   # was 0.5 → matches controller xy_goal_tolerance
+
+      # allow_unknown: whether to plan through unknown (unexplored) cells.
+      # True is correct for a robot that may not have fully explored the map.
+      # Set to false once your map is complete and static.
+      allow_unknown: true
+
+      # use_final_approach_orientation: if true, the planner sets the goal
+      # pose orientation to the direction the robot approached from.
+      # False is correct — let the controller (RotateToGoal critic) handle
+      # final heading independently of the planner.
+      use_final_approach_orientation: false
+
+controller_server:
+  ros__parameters:
+
+    use_sim_time: True
+
+    # ─── Controller cycle ────────────────────────────────────────────────────────
+    # 20 Hz matches your LiDAR rate — controller always has fresh scan data.
+    controller_frequency: 20.0
+
+    # ─── Tolerance for declaring goal reached ────────────────────────────────────
+    # How close the robot must be before the controller hands off to RotateToGoal.
+    goal_checker_plugins: ["general_goal_checker"]
+    general_goal_checker:
+      plugin: "nav2_controller::SimpleGoalChecker"
+      xy_goal_tolerance: 0.25        # 25 cm — reasonable for indoor tasks
+      yaw_goal_tolerance: 0.4        # ~23° — tight enough for most indoor goals
+      stateful: True                 # don't re-check once goal is reached
+
+    # ─── Progress checker ────────────────────────────────────────────────────────
+    # Detects if the robot is stuck (not making progress toward goal).
+    progress_checker_plugin: "progress_checker"
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+      required_movement_radius: 0.5  # must move 0.5 m within the time window
+      movement_time_allowance: 10.0  # 10 s window — generous for a slow robot
+
+    # ─── Controller plugin ───────────────────────────────────────────────────────
+    controller_plugins: ["FollowPath"]
+
+    FollowPath:
+      plugin: "dwb_core::DWBLocalPlanner"
+
+      # ── Debug (disable in production) ──────────────────────────────────────────
+      debug_trajectory_details: False
+      publish_evaluation: False
+      publish_global_plan: True
+      publish_local_plan: True       # useful for RViz tuning
+      publish_trajectories: False    # set True only when debugging
+
+      # ── Kinematic limits ───────────────────────────────────────────────────────
+      # Derived from your robot:
+      #   wheel_radius: 0.1 m | wheel_separation: 0.45 m
+      #   Gazebo max wheel velocity: 1.0 m/s
+      #   max linear  = 1.0 m/s (capped at 0.5 for safe indoor use)
+      #   max angular = 1.0 / (0.45/2) = 4.44 rad/s (capped at 1.5)
+
+      min_vel_x:      0.0     # allow full stop
+      min_vel_y:      0.0     # differential drive — no lateral motion
+      max_vel_x:      0.5     # safe indoor cap (half of hardware max)
+      max_vel_y:      0.0     # differential drive — no lateral motion
+      max_vel_theta:  1.5     # consistent with behavior_server max_rotational_vel
+      min_speed_xy:   0.0
+      max_speed_xy:   0.5
+      min_speed_theta: 0.05    # consistent with behavior_server min_rotational_vel
+
+      # ── Acceleration limits ────────────────────────────────────────────────────
+      # Gentle values prevent wheel slip and odometry drift on a lightweight robot.
+      acc_lim_x:      0.5     # m/s² — gentle linear acceleration
+      acc_lim_y:      0.0     # differential drive
+      acc_lim_theta:  2.0     # rad/s² — consistent with behavior_server
+      decel_lim_x:   -0.5     # symmetric braking
+      decel_lim_y:    0.0
+      decel_lim_theta: -2.0
+
+      # ── Trajectory simulation ──────────────────────────────────────────────────
+      # sim_time: at max 0.5 m/s, robot looks 0.85 m ahead — right for corridors.
+      # More vtheta_samples than vx_samples because indoor navigation is
+      # rotation-heavy (lots of turns in rooms and doorways).
+      sim_time:         1.7
+      vx_samples:       20
+      vy_samples:       1    # differential drive — no lateral samples needed
+      vtheta_samples:   40
+      use_dwa:          True  # use Dynamic Window (accel-constrained sampling)
+
+      # ── Path following ─────────────────────────────────────────────────────────
+      transform_tolerance: 0.2   # consistent with behavior_server
+      # xy_goal_tolerance:   0.25
+      # yaw_goal_tolerance:  0.4
+
+      # short_circuit_trajectory_evaluation: exit scoring early if a trajectory
+      # is already invalid — saves CPU on a slow computer.
+      short_circuit_trajectory_evaluation: True
+
+      # ── Critics ───────────────────────────────────────────────────────────────
+      # Order matters — evaluated sequentially. ObstacleFootprint first so
+      # dangerous trajectories are rejected before wasting time on other critics.
+      critics: ["RotateToGoal", "Oscillation", "BaseObstacle", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
+      BaseObstacle.scale: 0.02
+      PathAlign.scale: 32.0
+      GoalAlign.scale: 24.0
+      PathAlign.forward_point_distance: 0.1
+      GoalAlign.forward_point_distance: 0.1
+      PathDist.scale: 32.0
+      GoalDist.scale: 24.0
+      RotateToGoal.scale: 32.0
+      RotateToGoal.slowing_factor: 5.0
+      RotateToGoal.lookahead_time: -1.0
+
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      use_sim_time: True
+      global_frame: odom
+      robot_base_frame: base_link
+      rolling_window: true
+
+      # ── Window size ──────────────────────────────────────────────────────────
+      # 4x4 m gives the local planner enough lookahead for your sim_time of 1.7 s
+      # at 0.5 m/s (needs ~0.85 m). 3x3 was too tight for DWB trajectory sampling.
+      width:  4
+      height: 4
+      resolution: 0.05    # 5 cm/cell — good match for your LiDAR 0.01 m resolution
+
+      # ── Update rates ─────────────────────────────────────────────────────────
+      # Increased to 10 Hz to match controller_frequency — local costmap should
+      # refresh as fast as the controller reads it. Your LiDAR runs at 20 Hz so
+      # there's always fresh data available.
+      update_frequency:  10.0   # was 5.0
+      publish_frequency:  5.0   # was 2.0 — faster RViz visualization
+
+      # ── Robot footprint ───────────────────────────────────────────────────────
+      # YOUR ROBOT IS RECTANGULAR (0.6 x 0.4 m).
+      # robot_radius assumes a circle — wrong for your robot.
+      # Half-diagonal = sqrt(0.3² + 0.2²) = 0.36 m, so robot_radius: 0.22 was
+      # severely underestimating your size → corner collision risk.
+      # Use an explicit footprint polygon instead.
+      # Format: [[x, y], ...] at base_link origin (centre of robot).
+      # 0.6 m long → ±0.30 m in x | 0.4 m wide → ±0.20 m in y
+      footprint: "[[0.30, 0.20], [0.30, -0.20], [-0.30, -0.20], [-0.30, 0.20]]"
+      footprint_padding: 0.02    # 2 cm extra buffer around the polygon
+
+      # ── Plugins ───────────────────────────────────────────────────────────────
+      # Switched from VoxelLayer to ObstacleLayer for local costmap.
+      # VoxelLayer is 3D and designed for depth cameras / 3D LiDAR.
+      # Your sensor is a 2D LiDAR — ObstacleLayer is the correct choice and
+      # significantly cheaper on CPU.
+      plugins: ["obstacle_layer", "inflation_layer"]
+
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: True
+        observation_sources: scan
+        scan:
+          topic: /scan
+          data_type: "LaserScan"
+          marking: True
+          clearing: True
+          # Match your LiDAR plugin: max=8.0 m, min=0.12 m
+          obstacle_max_range:  2.5    # keep local obstacles within 2.5 m
+          obstacle_min_range:  0.12   # was 0.0 → match LiDAR min
+          raytrace_max_range:  3.5    # slightly beyond obstacle range to clear free space
+          raytrace_min_range:  0.12   # was 0.0 → match LiDAR min
+          max_obstacle_height: 2.0
+          inf_is_valid: False
+
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        # inflation_radius: how far the cost field extends around obstacles.
+        # Must be >= footprint half-diagonal (0.36 m) + safety margin.
+        # 0.55 m is correct — keeps at least 0.19 m clearance from obstacles.
+        inflation_radius: 0.55
+        # cost_scaling_factor: higher = cost drops off faster from obstacle edge.
+        # 3.0 is good for a slow robot in structured indoor spaces.
+        # Lower (e.g. 2.0) if robot avoids too aggressively in narrow spaces.
+        cost_scaling_factor: 3.0
+
+      always_send_full_costmap: True
+
+
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      use_sim_time: True
+      global_frame: map
+      robot_base_frame: base_link
+      track_unknown_space: true
+
+      resolution: 0.05
+
+      # ── Update rates ─────────────────────────────────────────────────────────
+      # Global costmap doesn't need to update as fast as local.
+      # 1 Hz update + 1 Hz publish is fine for static environments.
+      # When you add dynamic obstacles later, bump update_frequency to 2-3 Hz.
+      update_frequency:  1.0
+      publish_frequency: 1.0
+
+      # ── Robot footprint ───────────────────────────────────────────────────────
+      # Same rectangular footprint as local costmap — must be consistent.
+      footprint: "[[0.30, 0.20], [0.30, -0.20], [-0.30, -0.20], [-0.30, 0.20]]"
+      footprint_padding: 0.02
+
+      # ── Plugins ───────────────────────────────────────────────────────────────
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: True
+        enabled: True
+
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: True
+        observation_sources: scan
+        scan:
+          topic: /scan
+          data_type: "LaserScan"
+          marking: True
+          clearing: True
+          # Global costmap uses longer ranges to mark obstacles on the full map.
+          # Cap at 7.5 m (just under your LiDAR's 8.0 m max) for accuracy.
+          obstacle_max_range:  7.5   # was 2.5 — use full LiDAR range on global map
+          obstacle_min_range:  0.12
+          raytrace_max_range:  8.0   # clear free space up to full LiDAR range
+          raytrace_min_range:  0.12
+          max_obstacle_height: 2.0
+          inf_is_valid: False
+
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        inflation_radius: 0.55     # same as local — consistent planning
+        cost_scaling_factor: 3.0
+
+      always_send_full_costmap: True
+
+# ─── When you add dynamic obstacles later ─────────────────────────────────────
+# Add to local_costmap plugins list:  ["obstacle_layer", "inflation_layer"]  ← already ready
+# Increase local update_frequency to 15.0 or match controller_frequency (20.0)
+# Consider adding a "people_layer" using nav2_people or social_force_layer
+# For global costmap: bump update_frequency to 2.0-3.0
+
+
+
+bt_navigator:
+  ros__parameters:
+    use_sim_time: True
+    global_frame: map
+    robot_base_frame: base_link
+    odom_topic: /odom
+
+    # ─── BT loop duration ─────────────────────────────────────────────────────
+    # How often (ms) the Behavior Tree ticks — i.e. checks conditions and
+    # triggers actions. 10 ms = 100 Hz is the default but overkill for a slow
+    # robot whose planner runs at 1 Hz and controller at 20 Hz.
+    # 100 ms = 10 Hz is enough — the BT only needs to react to replanning
+    # triggers and recovery conditions, not drive the robot directly.
+    bt_loop_duration: 100       # was 10 ms → 100 ms (10 Hz) saves CPU
+
+    # ─── Server timeouts ──────────────────────────────────────────────────────
+    # default_server_timeout: how long (ms) BT waits for an action server
+    # (planner, controller, behaviors) to respond before declaring failure.
+    # 20 ms is dangerously short — planner can take up to 2 s (your
+    # max_planning_time). Increase to 5000 ms to avoid false timeouts.
+    default_server_timeout: 5000  # was 20 ms → 5000 ms (5 s) matches max_planning_time
+
+    # wait_for_service_timeout: how long (ms) to wait for Nav2 servers to
+    # come up at startup before giving up. 1000 ms can be too short in
+    # simulation where Gazebo + Nav2 start simultaneously.
+    wait_for_service_timeout: 3000  # was 1000 ms → 3000 ms safer for sim startup
+
+    # ─── Default BT XMLs ──────────────────────────────────────────────────────
+    # Using the default Nav2 BTs which include replanning + recovery.
+    # These are the correct choice for your robot — no custom BT needed yet.
+    # Uncomment and set a custom path only when you need custom recovery logic.
+    # default_nav_to_pose_bt_xml: ""
+    # default_nav_through_poses_bt_xml: ""
+
+    # ─── Plugin library names ─────────────────────────────────────────────────
+    # Full set of standard Nav2 BT nodes. Keep all of them — unused nodes
+    # have zero runtime cost (they are only loaded into memory, not ticked
+    # unless the active BT XML references them).
+    plugin_lib_names:
+      - nav2_compute_path_to_pose_action_bt_node
+      - nav2_compute_path_through_poses_action_bt_node
+      - nav2_smooth_path_action_bt_node
+      - nav2_follow_path_action_bt_node
+      - nav2_spin_action_bt_node
+      - nav2_wait_action_bt_node
+      - nav2_assisted_teleop_action_bt_node
+      - nav2_back_up_action_bt_node
+      - nav2_drive_on_heading_bt_node
+      - nav2_clear_costmap_service_bt_node
+      - nav2_is_stuck_condition_bt_node
+      - nav2_goal_reached_condition_bt_node
+      - nav2_goal_updated_condition_bt_node
+      - nav2_globally_updated_goal_condition_bt_node
+      - nav2_is_path_valid_condition_bt_node
+      - nav2_initial_pose_received_condition_bt_node
+      - nav2_reinitialize_global_localization_service_bt_node
+      - nav2_rate_controller_bt_node
+      - nav2_distance_controller_bt_node
+      - nav2_speed_controller_bt_node
+      - nav2_truncate_path_action_bt_node
+      - nav2_truncate_path_local_action_bt_node
+      - nav2_goal_updater_node_bt_node
+      - nav2_recovery_node_bt_node
+      - nav2_pipeline_sequence_bt_node
+      - nav2_round_robin_node_bt_node
+      - nav2_transform_available_condition_bt_node
+      - nav2_time_expired_condition_bt_node
+      - nav2_path_expiring_timer_condition
+      - nav2_distance_traveled_condition_bt_node
+      - nav2_single_trigger_bt_node
+      - nav2_goal_updated_controller_bt_node
+      - nav2_is_battery_low_condition_bt_node
+      - nav2_navigate_through_poses_action_bt_node
+      - nav2_navigate_to_pose_action_bt_node
+      - nav2_remove_passed_goals_action_bt_node
+      - nav2_planner_selector_bt_node
+      - nav2_controller_selector_bt_node
+      - nav2_goal_checker_selector_bt_node
+      - nav2_controller_cancel_bt_node
+      - nav2_path_longer_on_approach_bt_node
+      - nav2_wait_cancel_bt_node
+      - nav2_spin_cancel_bt_node
+      - nav2_back_up_cancel_bt_node
+      - nav2_assisted_teleop_cancel_bt_node
+      - nav2_drive_on_heading_cancel_bt_node
+      - nav2_is_battery_charging_condition_bt_node
+
+bt_navigator_navigate_through_poses_rclcpp_node:
+  ros__parameters:
+    use_sim_time: True
+
+bt_navigator_navigate_to_pose_rclcpp_node:
+  ros__parameters:
+    use_sim_time: True
+
+map_server:
+  ros__parameters:
+    use_sim_time: True
+
+    # ─── Map file path ────────────────────────────────────────────────────────
+    # Leave empty here and pass via launch argument (recommended).
+    # To hardcode: provide full absolute path to your .yaml map file.
+    # e.g. yaml_filename: "/home/user/maps/my_room.yaml"
+    yaml_filename: ""
+
+    # ─── Map topic QoS ────────────────────────────────────────────────────────
+    # transient_local ensures late-joining nodes (like AMCL) receive the map
+    # even if they start after map_server. Critical for sim where nodes start
+    # at different times.
+    topic_name: "map"
+    frame_id: "map"
+
+
+map_saver:
+  ros__parameters:
+    use_sim_time: True
+
+    # ─── Save timeout ─────────────────────────────────────────────────────────
+    # How long (s) to wait for a map message before giving up on save.
+    # 5.0 s is fine for a static indoor map published at 1 Hz.
+    save_map_timeout: 5.0
+
+    # ─── Occupancy thresholds ─────────────────────────────────────────────────
+    # These control how raw occupancy probabilities get written to the .pgm file.
+    #
+    # free_thresh: cells with probability BELOW this → written as free (white)
+    # occupied_thresh: cells with probability ABOVE this → written as occupied (black)
+    # cells between the two thresholds → written as unknown (grey)
+    #
+    # Your LiDAR has 0.01 m range resolution and clean sim sensor data →
+    # tighten free_thresh slightly to reduce grey "unknown" noise in saved maps.
+    #
+    # Standard indoor values:
+    free_thresh_default: 0.196      # was 0.25 → tighter free threshold
+                                    # matches Nav2/ROS2 default and SLAM Toolbox output
+    occupied_thresh_default: 0.65   # correct — keep (standard for indoor LiDAR maps)
+
+    # ─── Map subscription QoS ─────────────────────────────────────────────────
+    # Must be True to receive map from map_server which publishes
+    # with transient_local QoS. If False, map_saver misses the latched map.
+    map_subscribe_transient_local: True
+
+    robot_state_publisher:
+  ros__parameters:
+    use_sim_time: True
+
+
+smoother_server:
+  ros__parameters:
+    use_sim_time: True
+    smoother_plugins: ["simple_smoother"]
+
+    simple_smoother:
+      plugin: "nav2_smoother::SimpleSmoother"
+
+      # ─── Convergence tolerance ───────────────────────────────────────────────
+      # How small the change between smoothing iterations must be before
+      # the smoother considers the path converged and stops.
+      # 1.0e-10 is extremely tight — the smoother will always run all max_its
+      # iterations unnecessarily since it can never converge that precisely.
+      # 1.0e-4 is the practical convergence threshold for indoor 0.05 m resolution
+      # maps — path stops changing meaningfully well before 1.0e-10.
+      tolerance: 1.0e-4       # was 1.0e-10 → realistic convergence for your map resolution
+
+      # ─── Max iterations ─────────────────────────────────────────────────────
+      # Maximum smoothing passes before giving up even if not converged.
+      # 1000 iterations is overkill for a slow robot on a simple indoor path.
+      # Open rooms + wide corridors = short, already-clean NavFn paths that
+      # converge in 20-50 iterations. 100 is a safe cap that avoids wasted CPU
+      # while still handling longer or more complex paths.
+      max_its: 100            # was 1000 → sufficient for open indoor environment
+
+      # ─── Refinement ─────────────────────────────────────────────────────────
+      # do_refinement: runs an additional pass after the main smoothing loop
+      # to clean up any remaining sharp corners or waypoint clustering.
+      # True is correct — especially useful for your rectangular robot since
+      # tight corners in the path increase the chance of footprint clipping walls.
+      do_refinement: True     # keep — helps rectangular robot navigate corners
+
+      # ─── Refinement iterations ───────────────────────────────────────────────
+      # How many refinement passes to run after the main loop.
+      # Default is 4 — fine for your use case.
+      refinement_num: 4
+
+robot_state_publisher:
+  ros__parameters:
+    use_sim_time: True
+
+waypoint_follower:
+  ros__parameters:
+    use_sim_time: True
+
+    # ─── Loop rate ────────────────────────────────────────────────────────────
+    # How often (Hz) the waypoint follower checks if the current navigation
+    # goal has completed before sending the next waypoint.
+    # 20 Hz is unnecessarily fast — the BT navigator + planner run at 1-10 Hz.
+    # Checking at 20 Hz burns CPU for no benefit. 10 Hz is plenty.
+    loop_rate: 10             # was 20 → halved, matches BT loop rate
+
+    # ─── Stop on failure ──────────────────────────────────────────────────────
+    # OPTION A — stop_on_failure: true
+    # Robot stops the entire mission if it fails to reach any waypoint.
+    # Use when every waypoint is critical (inspection, delivery).
+    stop_on_failure: true     # ← ACTIVE: stop mission on first failure
+
+    # OPTION B — stop_on_failure: false
+    # Robot skips the failed waypoint and continues to the next one.
+    # Use when waypoints are optional checkpoints (patrol, mapping).
+    # stop_on_failure: false  # ← COMMENTED: uncomment to skip failed waypoints
+
+    # ─── Waypoint task executor ───────────────────────────────────────────────
+    # "wait_at_waypoint" is the default plugin — pauses at each waypoint.
+    # Since you just want to navigate with no task, set pause to 0 ms.
+    # This effectively makes the robot pass through waypoints without stopping.
+    waypoint_task_executor_plugin: "wait_at_waypoint"
+    wait_at_waypoint:
+      plugin: "nav2_waypoint_follower::WaitAtWaypoint"
+      enabled: True
+      # waypoint_pause_duration: milliseconds to wait after arriving at each waypoint.
+      # was 200 ms → set to 0 since you want pure navigation with no pause.
+      # Increase to 500-2000 ms later if you add tasks (photo, sensor reading).
+      waypoint_pause_duration: 0    # was 200 ms → 0 for pure navigation
+
+velocity_smoother:
+  ros__parameters:
+    use_sim_time: True
+
+    # ─── Smoothing frequency ──────────────────────────────────────────────────
+    # How often (Hz) the smoother processes and republishes cmd_vel.
+    # Should be >= controller_frequency (20 Hz) to not bottleneck the pipeline.
+    # 20 Hz matches your controller — correct.
+    smoothing_frequency: 20.0   # correct — matches controller_frequency
+
+    # ─── Feedback mode ────────────────────────────────────────────────────────
+    # OPEN_LOOP: smoother tracks velocity by integrating commands it sent.
+    #            No odometry used. Simpler, works fine for simulation.
+    # CLOSED_LOOP: smoother reads actual velocity from odom topic and uses
+    #              it as the starting point for smoothing. More accurate for
+    #              real hardware where wheel slip matters.
+    # OPEN_LOOP is correct for simulation — your Gazebo diff drive is ideal.
+    # Switch to CLOSED_LOOP when moving to real hardware.
+    feedback: "OPEN_LOOP"       # correct for sim — switch to CLOSED_LOOP on real hw
+
+    # ─── Velocity limits [linear_x, linear_y, angular_z] ─────────────────────
+    # Must be consistent with DWB controller limits:
+    #   max_vel_x: 0.5 | max_vel_theta: 1.5
+    # Format: [x, y, theta] — y is always 0 for differential drive.
+    max_velocity: [0.5, 0.0, 1.5]    # correct — matches DWB max_vel_x and max_vel_theta
+    min_velocity: [-0.5, 0.0, -1.5]  # correct — allows backward motion and reverse rotation
+
+    # ─── Acceleration limits [linear_x, linear_y, angular_z] ─────────────────
+    # Must match DWB acceleration limits exactly:
+    #   acc_lim_x: 0.5 | acc_lim_theta: 2.0
+    #   decel_lim_x: -0.5 | decel_lim_theta: -2.0
+    # Your original max_decel was [-0.5, 0.0, -2.0] — correct already.
+    max_accel: [0.5, 0.0, 2.0]       # correct — matches DWB acc_lim_x and acc_lim_theta
+    max_decel: [-0.5, 0.0, -2.0]     # correct — matches DWB decel_lim_x and decel_lim_theta
+
+    # ─── Scale velocities ─────────────────────────────────────────────────────
+    # If True: when one axis exceeds its limit, all axes are scaled down
+    # proportionally to maintain trajectory direction.
+    # If False: each axis is clamped independently.
+    # False is correct for differential drive — y is always 0 so proportional
+    # scaling has no benefit and can unexpectedly reduce forward speed.
+    scale_velocities: False     # correct for differential drive
+
+    # ─── Odometry ─────────────────────────────────────────────────────────────
+    # Only used in CLOSED_LOOP mode. Kept correct for when you switch.
+    odom_topic: "odom"          # must match bt_navigator odom_topic
+    # odom_duration: time window (s) to average odometry readings.
+    # 0.1 s at 50 Hz odom = 5 samples averaged — good noise rejection.
+    odom_duration: 0.1          # correct — 5 odom samples at 50 Hz
+
+    # ─── Deadband ─────────────────────────────────────────────────────────────
+    # Velocity commands below these values are set to zero.
+    # Prevents the robot from creeping at near-zero velocities.
+    # [0.0, 0.0, 0.0] means no deadband — fine for simulation.
+    # On real hardware, set to ~[0.05, 0.0, 0.1] to overcome static friction.
+    deadband_velocity: [0.0, 0.0, 0.0]   # correct for sim — tune for real hw
+
+    # ─── Velocity timeout ─────────────────────────────────────────────────────
+    # If no cmd_vel received for this duration (s), publish zero velocity.
+    # 1.0 s is a safe emergency stop timeout — correct for a slow indoor robot.
+    velocity_timeout: 1.0       # correct — stops robot if controller goes silent

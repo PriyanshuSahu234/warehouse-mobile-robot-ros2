@@ -1,0 +1,623 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<sdf version='1.9'>
+<world name='empty'>
+
+ 
+
+    <!-- ===== PHYSICS ===== -->
+<physics name='1ms' type='ignored'>
+<max_step_size>0.001</max_step_size>
+<real_time_factor>1</real_time_factor>
+<real_time_update_rate>1000</real_time_update_rate>
+</physics>
+
+ 
+
+    <!-- ===== PLUGINS ===== -->
+<plugin name='gz::sim::systems::Physics'          filename='ignition-gazebo-physics-system'/>
+<plugin name='gz::sim::systems::UserCommands'     filename='ignition-gazebo-user-commands-system'/>
+<plugin name='gz::sim::systems::SceneBroadcaster' filename='ignition-gazebo-scene-broadcaster-system'/>
+<plugin name='gz::sim::systems::Contact'          filename='ignition-gazebo-contact-system'/>
+
+ 
+
+    <!-- ===== ENVIRONMENT ===== -->
+<gravity>0 0 -9.8</gravity>
+<magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
+<atmosphere type='adiabatic'/>
+
+ 
+
+    <scene>
+<ambient>0.4 0.4 0.4 1</ambient>
+<background>0.7 0.7 0.7 1</background>
+<shadows>true</shadows>
+</scene>
+
+ 
+
+    <!-- ===== SUN LIGHT ===== -->
+<light name='sun' type='directional'>
+<pose>0 0 10 0 0 0</pose>
+<cast_shadows>true</cast_shadows>
+<intensity>1</intensity>
+<direction>-0.5 0.1 -0.9</direction>
+<diffuse>0.8 0.8 0.8 1</diffuse>
+<specular>0.2 0.2 0.2 1</specular>
+<attenuation>
+<range>1000</range>
+<linear>0.01</linear>
+<constant>0.9</constant>
+<quadratic>0.001</quadratic>
+</attenuation>
+</light>
+
+ 
+
+    <!-- ===== GROUND PLANE ===== -->
+<model name='ground_plane'>
+<static>true</static>
+<link name='link'>
+<collision name='collision'>
+<geometry>
+<plane><normal>0 0 1</normal><size>100 100</size></plane>
+</geometry>
+<surface><friction><ode/></friction><bounce/><contact/></surface>
+</collision>
+<visual name='visual'>
+<geometry>
+<plane><normal>0 0 1</normal><size>100 100</size></plane>
+</geometry>
+<material>
+<ambient>0.8 0.8 0.8 1</ambient>
+<diffuse>0.8 0.8 0.8 1</diffuse>
+<specular>0.8 0.8 0.8 1</specular>
+</material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- ===== OUTER WALLS ===== -->
+
+ 
+
+    <!-- Front Wall (X = +7.5) -->
+<model name="wall_front">
+<static>true</static>
+<pose>7.5 0 1.4 0 0 0</pose>
+<link name="link">
+<collision name="collision">
+<geometry><box><size>0.2 15 2.8</size></box></geometry>
+</collision>
+<visual name="visual">
+<geometry><box><size>0.2 15 2.8</size></box></geometry>
+<material><ambient>0.5 0.5 0.5 1</ambient><diffuse>0.5 0.5 0.5 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- Back Wall (X = -7.5) -->
+<model name="wall_back">
+<static>true</static>
+<pose>-7.5 0 1.4 0 0 0</pose>
+<link name="link">
+<collision name="collision">
+<geometry><box><size>0.2 15 2.8</size></box></geometry>
+</collision>
+<visual name="visual">
+<geometry><box><size>0.2 15 2.8</size></box></geometry>
+<material><ambient>0.5 0.5 0.5 1</ambient><diffuse>0.5 0.5 0.5 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- Left Wall (Y = -7.5) -->
+<model name="wall_left">
+<static>true</static>
+<pose>0 -7.5 1.4 0 0 1.5708</pose>
+<link name="link">
+<collision name="collision">
+<geometry><box><size>0.2 15 2.8</size></box></geometry>
+</collision>
+<visual name="visual">
+<geometry><box><size>0.2 15 2.8</size></box></geometry>
+<material><ambient>0.5 0.5 0.5 1</ambient><diffuse>0.5 0.5 0.5 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- Right Wall (Y = +7.5) -->
+<model name="wall_right">
+<static>true</static>
+<pose>0 7.5 1.4 0 0 1.5708</pose>
+<link name="link">
+<collision name="collision">
+<geometry><box><size>0.2 15 2.8</size></box></geometry>
+</collision>
+<visual name="visual">
+<geometry><box><size>0.2 15 2.8</size></box></geometry>
+<material><ambient>0.5 0.5 0.5 1</ambient><diffuse>0.5 0.5 0.5 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- ===== INTERIOR DIVIDER WALL (X=0) =====
+         RIGHT ROOM: X in [0, +7.5]  → Bedroom (bed + cylinder tables + chair)
+         LEFT  ROOM: X in [-7.5, 0]  → Kitchen/living (fridge + chair + boxes + shelf)
+
+ 
+
+         Doorway gap: Y = 3.0 to 5.0 (2 m wide), Z = 0 to 2.0 m
+    -->
+<model name="divider_wall_A">
+<static>true</static>
+<pose>0.0 -2.25 1.4 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>0.2 10.5 2.8</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>0.2 10.5 2.8</size></box></geometry>
+<material><ambient>0.6 0.5 0.4 1</ambient><diffuse>0.6 0.5 0.4 1</diffuse><specular>0.3 0.3 0.3 1</specular></material>
+</visual>
+</link>
+</model>
+
+ 
+
+
+    <!-- <model name="divider_wall_B_header">
+<static>true</static>
+<pose>0.0 4.0 2.4 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>0.2 2.0 0.8</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>0.2 2.0 0.8</size></box></geometry>
+<material><ambient>0.6 0.5 0.4 1</ambient><diffuse>0.6 0.5 0.4 1</diffuse><specular>0.3 0.3 0.3 1</specular></material>
+</visual>
+</link>
+</model> -->
+
+ 
+
+    <model name="divider_wall_C">
+<static>true</static>
+<pose>0.0 6.25 1.4 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>0.2 2.5 2.8</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>0.2 2.5 2.8</size></box></geometry>
+<material><ambient>0.6 0.5 0.4 1</ambient><diffuse>0.6 0.5 0.4 1</diffuse><specular>0.3 0.3 0.3 1</specular></material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- ================================================================
+         RIGHT ROOM  (X in [0, +7.5])  — BEDROOM
+         Bed pushed against back wall (X = -7.5 side of room... wait,
+         right room's "back" is X = +7.5 (front wall) and X = 0 (divider).
+         User said "attach to wall" → bed headboard touching front wall X=+7.5.
+         Bed centre X = 7.5 - 0.1(wall) - 1.0(half bed length) = 6.4
+         Cylinder tables same X = 6.4, offset ±1.1 in Y.
+         Chair faces Y direction (backrest points in -Y or +Y, rotated 90° in Z).
+    ================================================================ -->
+
+ 
+
+    <!-- BED BASE — pushed against front wall (X=+7.5), centred Y=0 -->
+<model name="bed_base">
+<static>true</static>
+<pose>6.4 0.0 0.3 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>2.0 1.2 0.6</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>2.0 1.2 0.6</size></box></geometry>
+<material>
+<ambient>0.50 0.32 0.18 1</ambient><diffuse>0.50 0.32 0.18 1</diffuse><specular>0.10 0.08 0.05 1</specular>
+</material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- BED MATTRESS -->
+<model name="bed_mattress">
+<static>true</static>
+<pose>6.4 0.0 0.68 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>1.95 1.15 0.16</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>1.95 1.15 0.16</size></box></geometry>
+<material>
+<ambient>0.88 0.84 0.78 1</ambient><diffuse>0.88 0.84 0.78 1</diffuse><specular>0.05 0.05 0.05 1</specular>
+</material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- BED HEADBOARD — flush against front wall (X=+7.5), headboard at X=7.4 -->
+<model name="bed_headboard">
+<static>true</static>
+<pose>7.38 0.0 0.9 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>0.12 1.25 1.0</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>0.12 1.25 1.0</size></box></geometry>
+<material>
+<ambient>0.38 0.22 0.12 1</ambient><diffuse>0.38 0.22 0.12 1</diffuse><specular>0.15 0.10 0.05 1</specular>
+</material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- BEDSIDE TABLE LEFT (cylinder) — same X as bed, Y=-1.1 (left side) -->
+<model name="bedside_left_cylinder">
+<static>true</static>
+<pose>6.4 -1.1 0.3 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><cylinder><radius>0.22</radius><length>0.6</length></cylinder></geometry></collision>
+<visual name="visual"><geometry><cylinder><radius>0.22</radius><length>0.6</length></cylinder></geometry>
+<material>
+<ambient>0.42 0.32 0.22 1</ambient><diffuse>0.42 0.32 0.22 1</diffuse><specular>0.20 0.15 0.10 1</specular>
+</material>
+</visual>
+</link>
+</model>
+<model name="bedside_left_top">
+<static>true</static>
+<pose>6.4 -1.1 0.64 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>0.50 0.50 0.06</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>0.50 0.50 0.06</size></box></geometry>
+<material>
+<ambient>0.35 0.22 0.12 1</ambient><diffuse>0.35 0.22 0.12 1</diffuse><specular>0.20 0.15 0.08 1</specular>
+</material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- BEDSIDE TABLE RIGHT (cylinder) — same X as bed, Y=+1.1 (right side) -->
+<model name="bedside_right_cylinder">
+<static>true</static>
+<pose>6.4 1.1 0.3 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><cylinder><radius>0.22</radius><length>0.6</length></cylinder></geometry></collision>
+<visual name="visual"><geometry><cylinder><radius>0.22</radius><length>0.6</length></cylinder></geometry>
+<material>
+<ambient>0.42 0.32 0.22 1</ambient><diffuse>0.42 0.32 0.22 1</diffuse><specular>0.20 0.15 0.10 1</specular>
+</material>
+</visual>
+</link>
+</model>
+<model name="bedside_right_top">
+<static>true</static>
+<pose>6.4 1.1 0.64 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>0.50 0.50 0.06</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>0.50 0.50 0.06</size></box></geometry>
+<material>
+<ambient>0.35 0.22 0.12 1</ambient><diffuse>0.35 0.22 0.12 1</diffuse><specular>0.20 0.15 0.08 1</specular>
+</material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- CHAIR (right room) — at (3.5, -5.0), facing +Y direction.
+         "Facing Y" means the person sits and looks along +Y axis.
+         Backrest is on the -Y side of the seat (at lower Y value).
+         Rotate 90° around Z: pose yaw = 1.5708 so the chair front faces +Y.
+    -->
+<model name="chair_right_seat">
+<static>true</static>
+<pose>3.5 -5.0 0.25 0 0 1.5708</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>0.5 0.5 0.1</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>0.5 0.5 0.1</size></box></geometry>
+<material>
+<ambient>0.55 0.35 0.20 1</ambient><diffuse>0.55 0.35 0.20 1</diffuse><specular>0.10 0.10 0.10 1</specular>
+</material>
+</visual>
+</link>
+</model>
+<!-- Legs at four corners (world-frame offsets ±0.22 in X and Y from seat centre) -->
+<model name="chair_right_leg_fl">
+<static>true</static>
+<pose>3.72 -5.22 0.125 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><cylinder><radius>0.03</radius><length>0.25</length></cylinder></geometry></collision>
+<visual name="visual"><geometry><cylinder><radius>0.03</radius><length>0.25</length></cylinder></geometry>
+<material><ambient>0.32 0.18 0.08 1</ambient><diffuse>0.32 0.18 0.08 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+</visual>
+</link>
+</model>
+<model name="chair_right_leg_fr">
+<static>true</static>
+<pose>3.28 -5.22 0.125 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><cylinder><radius>0.03</radius><length>0.25</length></cylinder></geometry></collision>
+<visual name="visual"><geometry><cylinder><radius>0.03</radius><length>0.25</length></cylinder></geometry>
+<material><ambient>0.32 0.18 0.08 1</ambient><diffuse>0.32 0.18 0.08 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+</visual>
+</link>
+</model>
+<model name="chair_right_leg_bl">
+<static>true</static>
+<pose>3.72 -4.78 0.125 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><cylinder><radius>0.03</radius><length>0.25</length></cylinder></geometry></collision>
+<visual name="visual"><geometry><cylinder><radius>0.03</radius><length>0.25</length></cylinder></geometry>
+<material><ambient>0.32 0.18 0.08 1</ambient><diffuse>0.32 0.18 0.08 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+</visual>
+</link>
+</model>
+<model name="chair_right_leg_br">
+<static>true</static>
+<pose>3.28 -4.78 0.125 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><cylinder><radius>0.03</radius><length>0.25</length></cylinder></geometry></collision>
+<visual name="visual"><geometry><cylinder><radius>0.03</radius><length>0.25</length></cylinder></geometry>
+<material><ambient>0.32 0.18 0.08 1</ambient><diffuse>0.32 0.18 0.08 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+</visual>
+</link>
+</model>
+<!-- Backrest on -Y side of seat (chair faces +Y, so back is at lower Y) -->
+<model name="chair_right_back">
+<static>true</static>
+<pose>3.5 -5.28 0.65 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>0.5 0.06 0.5</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>0.5 0.06 0.5</size></box></geometry>
+<material>
+<ambient>0.55 0.35 0.20 1</ambient><diffuse>0.55 0.35 0.20 1</diffuse><specular>0.10 0.10 0.10 1</specular>
+</material>
+</visual>
+</link>
+</model>
+
+ 
+
+ 
+
+    <!-- ================================================================
+         LEFT ROOM  (X in [-7.5, 0])  — KITCHEN / LIVING
+         Fridge: against the divider wall (X=0), front face at X ~ -0.7
+                 so fridge back at X ~ -0.1, body centre X = -0.43
+         Chair:  facing +Y, at (-4.0, -5.0)
+         Boxes:  scattered
+         Shelf:  wall-mounted on back wall (X=-7.5), at Y=2.0, Z=1.4
+    ================================================================ -->
+
+ 
+
+    <!-- FRIDGE BODY — against divider wall (X=0 side of left room)
+         Fridge depth (X) = 0.65. Back face at X = -0.1 (just off divider).
+         Centre X = -0.1 - 0.325 = -0.425 → use -0.43
+    -->
+<model name="fridge_body">
+<static>true</static>
+<pose>-0.43 -2.0 0.9 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>0.65 0.70 1.80</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>0.65 0.70 1.80</size></box></geometry>
+<material>
+<ambient>0.88 0.88 0.88 1</ambient><diffuse>0.88 0.88 0.88 1</diffuse><specular>0.55 0.55 0.55 1</specular>
+</material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- FRIDGE HANDLE — on front face (lower X face of fridge, at X = -0.43 - 0.325 = -0.755)
+         Handle is a vertical cylinder, standing up (default cylinder axis = Z).
+         Place it just proud of the front face.
+    -->
+<model name="fridge_handle">
+<static>true</static>
+<pose>-0.77 -2.0 1.1 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><cylinder><radius>0.025</radius><length>0.35</length></cylinder></geometry></collision>
+<visual name="visual"><geometry><cylinder><radius>0.025</radius><length>0.35</length></cylinder></geometry>
+<material>
+<ambient>0.60 0.60 0.60 1</ambient><diffuse>0.60 0.60 0.60 1</diffuse><specular>0.85 0.85 0.85 1</specular>
+</material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- CHAIR (left room) — at (-4.0, -5.0), facing +Y direction.
+         Backrest on -Y side, yaw = 1.5708 so front faces +Y.
+    -->
+<model name="chair_left_seat">
+<static>true</static>
+<pose>-4.0 -5.0 0.25 0 0 1.5708</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>0.5 0.5 0.1</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>0.5 0.5 0.1</size></box></geometry>
+<material>
+<ambient>0.30 0.45 0.62 1</ambient><diffuse>0.30 0.45 0.62 1</diffuse><specular>0.10 0.10 0.15 1</specular>
+</material>
+</visual>
+</link>
+</model>
+<model name="chair_left_leg_fl">
+<static>true</static>
+<pose>-3.78 -5.22 0.125 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><cylinder><radius>0.03</radius><length>0.25</length></cylinder></geometry></collision>
+<visual name="visual"><geometry><cylinder><radius>0.03</radius><length>0.25</length></cylinder></geometry>
+<material><ambient>0.18 0.28 0.42 1</ambient><diffuse>0.18 0.28 0.42 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+</visual>
+</link>
+</model>
+<model name="chair_left_leg_fr">
+<static>true</static>
+<pose>-4.22 -5.22 0.125 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><cylinder><radius>0.03</radius><length>0.25</length></cylinder></geometry></collision>
+<visual name="visual"><geometry><cylinder><radius>0.03</radius><length>0.25</length></cylinder></geometry>
+<material><ambient>0.18 0.28 0.42 1</ambient><diffuse>0.18 0.28 0.42 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+</visual>
+</link>
+</model>
+<model name="chair_left_leg_bl">
+<static>true</static>
+<pose>-3.78 -4.78 0.125 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><cylinder><radius>0.03</radius><length>0.25</length></cylinder></geometry></collision>
+<visual name="visual"><geometry><cylinder><radius>0.03</radius><length>0.25</length></cylinder></geometry>
+<material><ambient>0.18 0.28 0.42 1</ambient><diffuse>0.18 0.28 0.42 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+</visual>
+</link>
+</model>
+<model name="chair_left_leg_br">
+<static>true</static>
+<pose>-4.22 -4.78 0.125 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><cylinder><radius>0.03</radius><length>0.25</length></cylinder></geometry></collision>
+<visual name="visual"><geometry><cylinder><radius>0.03</radius><length>0.25</length></cylinder></geometry>
+<material><ambient>0.18 0.28 0.42 1</ambient><diffuse>0.18 0.28 0.42 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+</visual>
+</link>
+</model>
+<!-- Backrest on -Y side (chair faces +Y) -->
+<model name="chair_left_back">
+<static>true</static>
+<pose>-4.0 -5.28 0.65 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>0.5 0.06 0.5</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>0.5 0.06 0.5</size></box></geometry>
+<material>
+<ambient>0.30 0.45 0.62 1</ambient><diffuse>0.30 0.45 0.62 1</diffuse><specular>0.10 0.10 0.15 1</specular>
+</material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- BOX 1 — near back wall, left side of left room -->
+<model name="box_1">
+<static>true</static>
+<pose>-5.8 6.5 0.25 0 0 0.4</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>0.50 0.50 0.50</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>0.50 0.50 0.50</size></box></geometry>
+<material>
+<ambient>0.70 0.55 0.30 1</ambient><diffuse>0.70 0.55 0.30 1</diffuse><specular>0.15 0.12 0.08 1</specular>
+</material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- BOX 2 — stacked on box_1 -->
+<model name="box_2">
+<static>true</static>
+<pose>-5.8 6.5 0.65 0 0 0.9</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>0.38 0.38 0.30</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>0.38 0.38 0.30</size></box></geometry>
+<material>
+<ambient>0.62 0.48 0.28 1</ambient><diffuse>0.62 0.48 0.28 1</diffuse><specular>0.15 0.12 0.08 1</specular>
+</material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- BOX 3 — lone box in open floor area -->
+<model name="box_3">
+<static>true</static>
+<pose>-3.0 -2.5 0.20 0 0 1.1</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>0.40 0.60 0.40</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>0.40 0.60 0.40</size></box></geometry>
+<material>
+<ambient>0.55 0.45 0.32 1</ambient><diffuse>0.55 0.45 0.32 1</diffuse><specular>0.10 0.10 0.10 1</specular>
+</material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- ===== SHELF — wall-mounted on back wall (X=-7.5), left room =====
+         Three components:
+           1. Shelf board: thin flat box, wall-mounted at height Z=1.4
+              Mounted on back wall → back face at X=-7.5, board extends inward.
+              Board: 1.2m wide (Y) x 0.3m deep (X) x 0.05m thick.
+              Centre X = -7.5 + 0.1 + 0.15 = -7.25
+           2. Left bracket (small box on left end)
+           3. Right bracket (small box on right end)
+    -->
+
+ 
+
+    <!-- Shelf board -->
+<model name="shelf_board">
+<static>true</static>
+<pose>-0.25 2.0 0.35 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>0.30 1.20 0.05</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>0.30 1.20 0.05</size></box></geometry>
+<material>
+<ambient>0.45 0.30 0.15 1</ambient><diffuse>0.45 0.30 0.15 1</diffuse><specular>0.20 0.15 0.08 1</specular>
+</material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- Shelf left bracket -->
+<model name="shelf_bracket_left">
+<static>true</static>
+<pose>-0.30 1.45 0.2 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>0.20 0.05 0.30</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>0.20 0.05 0.30</size></box></geometry>
+<material>
+<ambient>0.35 0.22 0.12 1</ambient><diffuse>0.35 0.22 0.12 1</diffuse><specular>0.15 0.10 0.05 1</specular>
+</material>
+</visual>
+</link>
+</model>
+
+ 
+
+    <!-- Shelf right bracket -->
+<model name="shelf_bracket_right">
+<static>true</static>
+<pose>-0.30 2.55 0.2 0 0 0</pose>
+<link name="link">
+<collision name="collision"><geometry><box><size>0.20 0.05 0.30</size></box></geometry></collision>
+<visual name="visual"><geometry><box><size>0.20 0.05 0.30</size></box></geometry>
+<material>
+<ambient>0.35 0.22 0.12 1</ambient><diffuse>0.35 0.22 0.12 1</diffuse><specular>0.15 0.10 0.05 1</specular>
+</material>
+</visual>
+</link>
+</model>
+
+    
+
+  </world>
+</sdf>
