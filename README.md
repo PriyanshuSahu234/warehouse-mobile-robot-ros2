@@ -27,19 +27,24 @@ Developed during a 6-month internship at **Kody TechnoLab, Ahmedabad** (Jan–Ju
 ---
 
 ## System Architecture
-warehouse_robot/ # Core robot nodes
-├── battery_monitor.py # Battery state monitoring
-├── health_monitor.py # Robot health diagnostics
-├── emergency_stop.py # Safety stop system
-├── dashboard_node.py # Status dashboard
-└── robot_node.py # Main robot node
 
-my_robot_description/ # URDF/Xacro robot model
-my_robot_bringup/ # Launch files and Gazebo world
-my_robot_navigation/ # Nav2 config and maps
-my_robot_cartographer/ # SLAM config and saved maps
-warehouse_robot_msgs/ # Custom ROS2 messages and actions
-ros_nodes_pkg/ # QoS utilities
+```
+ros2_ws/src/
+│
+├── warehouse_robot/              # Core robot nodes
+│   ├── battery_monitor.py        # Battery state monitoring
+│   ├── health_monitor.py         # Robot health diagnostics
+│   ├── emergency_stop.py         # Safety stop system
+│   ├── dashboard_node.py         # Status dashboard
+│   └── robot_node.py             # Main robot node
+│
+├── my_robot_description/         # URDF/Xacro robot model
+├── my_robot_bringup/             # Launch files and Gazebo world
+├── my_robot_navigation/          # Nav2 config and maps
+├── my_robot_cartographer/        # SLAM config and saved maps
+├── warehouse_robot_msgs/         # Custom ROS2 messages and actions
+└── ros_nodes_pkg/                # QoS utilities
+```
 
 
 ---
