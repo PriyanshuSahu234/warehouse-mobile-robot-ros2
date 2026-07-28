@@ -7,8 +7,7 @@ Developed during a 6-month internship at **Kody TechnoLab, Ahmedabad** (Jan–Ju
 ---
 
 ## Demo
-
-> Add a GIF or screenshot of the robot navigating in Gazebo here
+![Robot Navigation](images/demo.png)
 
 ---
 
